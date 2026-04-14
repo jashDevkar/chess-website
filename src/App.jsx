@@ -114,7 +114,7 @@ function App() {
                 <div
                   key={colIndex}
                   onClick={()=>{
-                    handleClick(rowIndex,colIndex,value)
+                    handleClick(rowIndex,colIndex,piece)
                   }}
                   className={`w-15 h-15 ${isBlack ? "bg-green-600" : "bg-white"}`}
                 >
