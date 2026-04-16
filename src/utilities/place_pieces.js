@@ -1,5 +1,5 @@
 
-
+import Pawn from "./meta_moves.js"
 export const placeWhitePieces = (board)=>{
 
         const whitePieces = ['wr','wn','wb','wq','wk','wb','wn','wr']
