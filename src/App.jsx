@@ -14,13 +14,16 @@ import bn from "../pieces/bn.svg";
 import bb from "../pieces/bb.svg";
 import bq from "../pieces/bq.svg";
 import bk from "../pieces/bk.svg";
-import { useState } from "react";
-import Pawn from "./utilities/meta_moves.js";
-import { BoardController } from "./utilities/board_controller.js";
+import { useRef, useState } from "react";
+import Controller from "./utilities/meta_moves.js";
+import { clear_board } from "./utilities/board_controller.js";
+import bgImage from "../src/assets/image.png";
+import moveSound from "../src/assets/audio/move-self.mp3";
+import captureSound from "../src/assets/audio/capture.mp3";
 
 const pieceImages = { wp, wr, wn, wb, wq, wk, bp, br, bn, bb, bq, bk };
 
-const controller = new BoardController();
+const controller = new Controller();
 
 function App() {
   const [isBlackMove, setIsBlackMove] = useState(false);
@@ -32,104 +35,112 @@ function App() {
     placeBlackPieces(board);
     return board;
   });
+
   const [selectedPiece, setSelectedPiece] = useState(null);
 
-  const handleClick = (rowIndex, colIndex) => {
-    const piece = board[rowIndex][colIndex];
+  const [validMoves, setValidMoves] = useState([]);
 
-    if (!selectedPiece) {
-      if (piece == null) return;
-      setSelectedPiece({ row: rowIndex, col: colIndex });
-      return;
+  const moveAudioRef = useRef(new Audio(moveSound));
+  const captureAudioRef = useRef(new Audio(captureSound));
+
+  const handleValidMovesClick = ({ row, col, piece }) => {
+    const new_board = board.map((row) => [...row]);
+
+    clear_board(new_board);
+
+    switch (piece[1]) {
+      case "p":
+        const moves = controller.getValidPawnsMove({
+          fromRow: row,
+          fromCol: col,
+          board,
+          isBlackMove,
+        });
+        setValidMoves(moves);
+        break;
+      case "n":
+        const knightMoves = controller.getValidKnightMoves({
+          fromRow: row,
+          fromCol: col,
+          board,
+          isBlackMove,
+        });
+
+        setValidMoves(knightMoves);
+        break;
+
+      case "b":
+        const bishoopMoves = controller.getValidBishopMoves({
+          fromRow: row,
+          fromCol: col,
+          board,
+          isBlackMove,
+        });
+        setValidMoves(bishoopMoves);
+        break;
+
+      case "q":
+        const queenMoves = controller.getValidQueenMoves({
+          fromRow: row,
+          fromCol: col,
+          board,
+          isBlackMove,
+        });
+        setValidMoves(queenMoves);
+        break;
+      case 'r':
+        const rookMoves = controller.getValidRookMoves({
+          fromRow: row,
+          fromCol: col,
+          board,
+          isBlackMove,
+        });
+        setValidMoves(rookMoves);
+        break
+      default:
+        return;
     }
+  };
 
-    // clicked same cell again → deselect
-    if (selectedPiece.row === rowIndex && selectedPiece.col === colIndex) {
-      setSelectedPiece(null);
-      return;
-    }
+  const handleMove = (rowIndex, colIndex, isCapturing) => {
+    const cell = board[rowIndex][colIndex];
 
-    if (
-      selectedPiece &&
-      piece &&
-      piece[0] == board[selectedPiece.row][selectedPiece.col][0]
-    ) {
-      setSelectedPiece({ row: rowIndex, col: colIndex });
-      return;
-    }
+    if (selectedPiece) {
+      const fromRow = selectedPiece.row;
+      const fromCol = selectedPiece.col;
+      const toRow = rowIndex;
+      const toCol = colIndex;
 
-    const movingPiece = board[selectedPiece.row][selectedPiece.col];
-    if (movingPiece) {
-      switch (movingPiece[1]) {
-        case "p":
-          const newBoard = board.map((row) => [...row]);
-          const canMove = controller.canMovePawn({
-            fromRow: selectedPiece.row,
-            fromCol: selectedPiece.col,
-            toRow: rowIndex,
-            toCol: colIndex,
-            board: newBoard,
-            isBlackMove,
-          });
-          if (canMove) {
-            newBoard[rowIndex][colIndex] = movingPiece;
-            newBoard[selectedPiece.row][selectedPiece.col] = null;
-            setBoard(newBoard);
-            setIsBlackMove(prev=> !prev);
-          } else {
-            setSelectedPiece(null);
-          }
-          break;
+      const isValidMove = validMoves.find(
+        (move) => move.row == toRow && move.col == toCol,
+      );
 
-        default:
-          return;
+      if (isValidMove) {
+        if (isValidMove.isCapture) {
+          captureAudioRef.current.currentTime = 0;
+          captureAudioRef.current.play();
+        } else {
+          moveAudioRef.current.currentTime = 0;
+          moveAudioRef.current.play();
+        }
+        const new_board = board.map((row) => [...row]);
+        new_board[toRow][toCol] = new_board[fromRow][fromCol];
+        clear_board(new_board);
+        new_board[fromRow][fromCol] = null;
+        setBoard(new_board);
+        setIsBlackMove(!isBlackMove);
+        setValidMoves([]);
       }
-      return;
     }
-
-    if (!isBlackMove && movingPiece[0] === "w") {
-      // const newBoard = board.map(row => [...row])
-      // newBoard[rowIndex][colIndex] = movingPiece
-      // newBoard[selectedPiece.row][selectedPiece.col] = null
-      // setBoard(newBoard)
-      // setIsBlackMove(true)
-
-      switch (movingPiece) {
-        case "wp":
-          const newBoard = board.map((row) => [...row]);
-          const canMove = controller.canMovePawn({
-            fromRow: selectedPiece.row,
-            fromCol: selectedPiece.col,
-            toRow: rowIndex,
-            toCol: colIndex,
-            board: newBoard,
-            isBlackMove,
-          });
-          if (canMove) {
-            newBoard[rowIndex][colIndex] = movingPiece;
-            newBoard[selectedPiece.row][selectedPiece.col] = null;
-            setBoard(newBoard);
-            setIsBlackMove(true);
-          } else {
-            setSelectedPiece(null);
-          }
-          break;
-      }
-    }
-
-    if (isBlackMove && movingPiece[0] === "b") {
-      const newBoard = board.map((row) => [...row]);
-      newBoard[rowIndex][colIndex] = movingPiece;
-      newBoard[selectedPiece.row][selectedPiece.col] = null;
-      setBoard(newBoard);
-      setIsBlackMove(false);
-    }
-
-    setSelectedPiece(null);
   };
 
   return (
-    <div className="flex justify-center items-center h-dvh">
+    <div className={`flex justify-center items-center h-dvh `}>
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: `url(${bgImage})` }}
+      />
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
       <div
         className={`border-2 border-black ${isBlackMove ? "rotate-180" : ""}`}
       >
@@ -140,10 +151,37 @@ function App() {
               const isSelected =
                 selectedPiece?.row === rowIndex &&
                 selectedPiece?.col === colIndex;
+
+              const move = validMoves.find(
+                (move) => move.row === rowIndex && move.col === colIndex,
+              );
               return (
                 <div
                   key={colIndex}
-                  onClick={() => handleClick(rowIndex, colIndex)}
+                  onClick={() => {
+                    if (isSelected) {
+                      setSelectedPiece(null);
+                      setValidMoves([]);
+                      return;
+                    }
+                    if (
+                      piece &&
+                      piece[0] !== "x" &&
+                      ((isBlackMove && piece[0] === "b") ||
+                        (!isBlackMove && piece[0] === "w"))
+                    ) {
+                      setSelectedPiece({ row: rowIndex, col: colIndex });
+                      handleValidMovesClick({
+                        row: rowIndex,
+                        col: colIndex,
+                        piece,
+                      });
+                    } else {
+                      handleMove(rowIndex, colIndex, move?.isCapture);
+                      setSelectedPiece(null);
+                      setValidMoves([]);
+                    }
+                  }}
                   onDragOver={(e) => {
                     e.preventDefault();
                   }}
@@ -151,22 +189,42 @@ function App() {
                     e.preventDefault();
                     const data = e.dataTransfer.getData("text/plain");
                     const { row: fromRow, col: fromCol } = JSON.parse(data);
-                    // setSelectedPiece({ row: fromRow, col: fromCol })
-                    handleClick(rowIndex, colIndex);
+                    handleMove(rowIndex, colIndex);
                   }}
-                  className={`w-15 h-15 ${isBlack ? "bg-green-600" : "bg-white"}`}
+                  className={`relative w-17 h-17 ${isBlack ? "bg-green-600" : "bg-white"} ${isSelected ? "bg-blue-500" : ""} border-2 border-transparent hover:border-2 hover:border-yellow-500`}
                 >
+                  {move && !move.isCapture && (
+                    <div className="flex justify-center items-center w-full h-full">
+                      <div className="w-3 h-3 bg-black rounded-full opacity-50"></div>
+                    </div>
+                  )}
+
+                  {move && move.isCapture && (
+                    <div className="absolute inset-0 flex justify-center items-center pointer-events-none">
+                      <div className="w-10 h-10 border-4 border-gray-400 rounded-full"></div>
+                    </div>
+                  )}
+
                   {piece && pieceImages[piece] && (
                     <img
                       src={pieceImages[piece]}
                       onDragStart={(e) => {
-                        e.dataTransfer.setData(
-                          "text/plain",
-                          JSON.stringify({ row: rowIndex, col: colIndex }),
-                        );
+                        if (
+                          (isBlackMove && piece[0] == "b") ||
+                          (!isBlackMove && piece[0] == "w")
+                        ) {
+                          e.dataTransfer.setData(
+                            "text/plain",
+                            JSON.stringify({ row: rowIndex, col: colIndex }),
+                          );
 
-                        // also select piece (important)
-                        setSelectedPiece({ row: rowIndex, col: colIndex });
+                          setSelectedPiece({ row: rowIndex, col: colIndex });
+                          handleValidMovesClick({
+                            row: rowIndex,
+                            col: colIndex,
+                            piece,
+                          });
+                        }
                       }}
                       className={`w-full h-full ${isBlackMove ? "rotate-180" : ""} ${isSelected ? "bg-blue-500 border-2  border-transparent" : ""} hover:cursor-pointer hover:border-2 border-transparent`}
                     />
