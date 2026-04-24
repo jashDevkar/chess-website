@@ -88,7 +88,7 @@ function App() {
         });
         setValidMoves(queenMoves);
         break;
-      case 'r':
+      case "r":
         const rookMoves = controller.getValidRookMoves({
           fromRow: row,
           fromCol: col,
@@ -96,7 +96,16 @@ function App() {
           isBlackMove,
         });
         setValidMoves(rookMoves);
-        break
+        break;
+
+      case "k":
+        const kingMoves = controller.getValidKingMoves({
+          fromRow: row,
+          fromCol: col,
+          board,
+          isBlackMove,
+        });
+        setValidMoves(kingMoves)
       default:
         return;
     }
@@ -135,14 +144,9 @@ function App() {
   };
 
   return (
-    <div className={`flex justify-center items-center h-dvh `}>
+    <div className={`flex justify-center items-center h-dvh bg-[#312E2B]`}>
       <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${bgImage})` }}
-      />
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-      <div
-        className={`border-2 border-black ${isBlackMove ? "rotate-180" : ""}`}
+        className={`rounded-xl ${isBlackMove ? "rotate-180" : ""}`}
       >
         {board.map((row, rowIndex) => (
           <div key={rowIndex} style={{ display: "flex" }}>
@@ -191,17 +195,17 @@ function App() {
                     const { row: fromRow, col: fromCol } = JSON.parse(data);
                     handleMove(rowIndex, colIndex);
                   }}
-                  className={`relative w-17 h-17 ${isBlack ? "bg-green-600" : "bg-white"} ${isSelected ? "bg-blue-500" : ""} border-2 border-transparent hover:border-2 hover:border-yellow-500`}
+                  className={`relative w-20 h-20 ${isBlack ? "bg-green-600" : "bg-white"} ${isSelected ? "bg-blue-500" : ""} border-2 border-transparent hover:border-2 hover:border-yellow-500`}
                 >
                   {move && !move.isCapture && (
                     <div className="flex justify-center items-center w-full h-full">
-                      <div className="w-3 h-3 bg-black rounded-full opacity-50"></div>
+                      <div className="w-5 h-5 bg-gray-800/70 rounded-full opacity-50"></div>
                     </div>
                   )}
 
                   {move && move.isCapture && (
                     <div className="absolute inset-0 flex justify-center items-center pointer-events-none">
-                      <div className="w-10 h-10 border-4 border-gray-400 rounded-full"></div>
+                      <div className="w-16 h-16 border-5 border-gray-400/90 rounded-full"></div>
                     </div>
                   )}
 
