@@ -160,26 +160,6 @@ class Controller {
         return validMoves;
     }
 
-    getValidQueenMoves({ fromRow, fromCol, board, isBlackMove }) {
-        const validMoves = [];
-        this.getValidBishopMoves({
-            fromRow,
-            fromCol,
-            board,
-            isBlackMove,
-            validMovesRecieved: validMoves,
-        });
-        this.getValidRookMoves({
-            fromRow,
-            fromCol,
-            board,
-            isBlackMove,
-            validMovesRecieved: validMoves,
-        });
-
-        return validMoves;
-    }
-
     getValidRookMoves({
         fromRow,
         fromCol,
@@ -268,6 +248,28 @@ class Controller {
         return validMoves;
     }
 
+    getValidQueenMoves({ fromRow, fromCol, board, isBlackMove }) {
+        const validMoves = [];
+        this.getValidBishopMoves({
+            fromRow,
+            fromCol,
+            board,
+            isBlackMove,
+            validMovesRecieved: validMoves,
+        });
+        this.getValidRookMoves({
+            fromRow,
+            fromCol,
+            board,
+            isBlackMove,
+            validMovesRecieved: validMoves,
+        });
+
+        return validMoves;
+    }
+
+    
+
     disableCastlingForRook({
         fromRow,
         fromCol,
@@ -327,7 +329,9 @@ class Controller {
 
         if (isBlackMove) {
             if (!this.didKingMove) {
-                if (!this.didRightRookMoved) {
+                if (!this.didRightRookMoved && board[fromRow][fromCol+2] == null) {
+
+                    
                     validMoves.push({
                         row: fromRow,
                         col: fromCol + 2,
@@ -335,7 +339,7 @@ class Controller {
                         type: "castling",
                     });
                 }
-                if (!this.didLeftRookMoved) {
+                if (!this.didLeftRookMoved && board[fromRow][fromCol-2] == null) {
                     validMoves.push({
                         row: fromRow,
                         col: fromCol - 2,
@@ -346,7 +350,7 @@ class Controller {
             }
         } else {
             if (!this.didKingMove) {
-                if (!this.didRightRookMoved) {
+                if (!this.didRightRookMoved && board[fromRow][fromCol+2] == null) {
                     validMoves.push({
                         row: fromRow,
                         col: fromCol + 2,
@@ -355,7 +359,7 @@ class Controller {
                     });
                 }
 
-                if (!this.didLeftRookMoved) {
+                if (!this.didLeftRookMoved && board[fromRow][fromCol-2] == null) {
                     validMoves.push({
                         row: fromRow,
                         col: fromCol - 2,

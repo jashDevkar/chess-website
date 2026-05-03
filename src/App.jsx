@@ -14,7 +14,7 @@ import bn from "../pieces/bn.svg";
 import bb from "../pieces/bb.svg";
 import bq from "../pieces/bq.svg";
 import bk from "../pieces/bk.svg";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Controller from "./utilities/meta_moves.js";
 import { clear_board } from "./utilities/board_controller.js";
 import bgImage from "../src/assets/image.png";
@@ -23,10 +23,13 @@ import captureSound from "../src/assets/audio/capture.mp3";
 
 const pieceImages = { wp, wr, wn, wb, wq, wk, bp, br, bn, bb, bq, bk };
 
-const controller = new Controller();
+const wboardController = new Controller();
+const bboardController = new Controller();
 
 function App() {
   const [isBlackMove, setIsBlackMove] = useState(false);
+  const[boardController,setBoardController] = useState(wboardController);
+
   const [board, setBoard] = useState(() => {
     const board = Array.from({ length: 8 }, () =>
       Array.from({ length: 8 }).fill(null),
@@ -43,6 +46,15 @@ function App() {
   const moveAudioRef = useRef(new Audio(moveSound));
   const captureAudioRef = useRef(new Audio(captureSound));
 
+  useEffect(()=>{
+    if(isBlackMove){
+      setBoardController(bboardController)
+    }
+    else{
+      setBoardController(wboardController)
+    }
+  },[isBlackMove])
+
   const handleValidMovesClick = ({ row, col, piece }) => {
     const new_board = board.map((row) => [...row]);
 
@@ -50,7 +62,7 @@ function App() {
 
     switch (piece[1]) {
       case "p":
-        const moves = controller.getValidPawnsMove({
+        const moves = boardController.getValidPawnsMove({
           fromRow: row,
           fromCol: col,
           board,
@@ -59,7 +71,7 @@ function App() {
         setValidMoves(moves);
         break;
       case "n":
-        const knightMoves = controller.getValidKnightMoves({
+        const knightMoves = boardController.getValidKnightMoves({
           fromRow: row,
           fromCol: col,
           board,
@@ -70,7 +82,7 @@ function App() {
         break;
 
       case "b":
-        const bishoopMoves = controller.getValidBishopMoves({
+        const bishoopMoves = boardController.getValidBishopMoves({
           fromRow: row,
           fromCol: col,
           board,
@@ -80,7 +92,7 @@ function App() {
         break;
 
       case "q":
-        const queenMoves = controller.getValidQueenMoves({
+        const queenMoves = boardController.getValidQueenMoves({
           fromRow: row,
           fromCol: col,
           board,
@@ -89,7 +101,7 @@ function App() {
         setValidMoves(queenMoves);
         break;
       case "r":
-        const rookMoves = controller.getValidRookMoves({
+        const rookMoves = boardController.getValidRookMoves({
           fromRow: row,
           fromCol: col,
           board,
@@ -99,7 +111,7 @@ function App() {
         break;
 
       case "k":
-        const kingMoves = controller.getValidKingMoves({
+        const kingMoves = boardController.getValidKingMoves({
           fromRow: row,
           fromCol: col,
           board,
@@ -124,6 +136,7 @@ function App() {
         (move) => move.row == toRow && move.col == toCol,
       );
 
+
       if (isValidMove) {
         if (isValidMove.isCapture) {
           captureAudioRef.current.currentTime = 0;
@@ -131,6 +144,10 @@ function App() {
         } else {
           moveAudioRef.current.currentTime = 0;
           moveAudioRef.current.play();
+        }
+
+        if(isValidMove.type == 'castling'){
+          
         }
         const new_board = board.map((row) => [...row]);
         new_board[toRow][toCol] = new_board[fromRow][fromCol];
