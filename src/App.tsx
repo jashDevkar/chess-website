@@ -15,23 +15,37 @@ import bb from "../pieces/bb.svg";
 import bq from "../pieces/bq.svg";
 import bk from "../pieces/bk.svg";
 import { useEffect, useRef, useState } from "react";
-import Controller from "./utilities/meta_moves.js";
-import { clear_board } from "./utilities/board_controller.js";
 import bgImage from "../src/assets/image.png";
 import moveSound from "../src/assets/audio/move-self.mp3";
 import captureSound from "../src/assets/audio/capture.mp3";
+import { moveController } from "./utilities/controller.js";
+import { handleCastling, handleRookMove, type MovesReturnProps } from './utilities/pieces_moves.js'
 
 const pieceImages = { wp, wr, wn, wb, wq, wk, bp, br, bn, bb, bq, bk };
 
-const wboardController = new Controller();
-const bboardController = new Controller();
+// const promoteMap = {w:{wq,wn,wr,wb},b:{bq,bn,br,bb}}
+
+const white = { wq, wn, wr, wb }
+const black = { bq, bn, br, bb }
+
+
+interface SelectedCellType {
+  row: number;
+  col: number
+}
+
+
+
 
 function App() {
   const [isBlackMove, setIsBlackMove] = useState(false);
-  const[boardController,setBoardController] = useState(wboardController);
 
-  const [board, setBoard] = useState(() => {
-    const board = Array.from({ length: 8 }, () =>
+  const [allMoves, setAllMoves] = useState({});
+
+  const [openPromoteModal, setOpenPromoteModal] = useState(false);
+
+  const [board, setBoard] = useState<Array<Array<string | null>>>(() => {
+    const board: Array<Array<string | null>> = Array.from({ length: 8 }, () =>
       Array.from({ length: 8 }).fill(null),
     );
     placeWhitePieces(board);
@@ -39,89 +53,30 @@ function App() {
     return board;
   });
 
-  const [selectedPiece, setSelectedPiece] = useState(null);
+  const [selectedPiece, setSelectedPiece] = useState<SelectedCellType | null>(null);
+  const [promoteMove, setPromoteMove] = useState<MovesReturnProps | null>(null);
 
-  const [validMoves, setValidMoves] = useState([]);
+  const [validMoves, setValidMoves] = useState<Array<MovesReturnProps>>([]);
 
   const moveAudioRef = useRef(new Audio(moveSound));
   const captureAudioRef = useRef(new Audio(captureSound));
 
-  useEffect(()=>{
-    if(isBlackMove){
-      setBoardController(bboardController)
-    }
-    else{
-      setBoardController(wboardController)
-    }
-  },[isBlackMove])
+  const handleValidMovesClick = ({ row: fromRow, col: fromCol, piece }: { row: number, col: number, piece: string }) => {
 
-  const handleValidMovesClick = ({ row, col, piece }) => {
-    const new_board = board.map((row) => [...row]);
-
-    clear_board(new_board);
-
-    switch (piece[1]) {
-      case "p":
-        const moves = boardController.getValidPawnsMove({
-          fromRow: row,
-          fromCol: col,
-          board,
-          isBlackMove,
-        });
-        setValidMoves(moves);
-        break;
-      case "n":
-        const knightMoves = boardController.getValidKnightMoves({
-          fromRow: row,
-          fromCol: col,
-          board,
-          isBlackMove,
-        });
-
-        setValidMoves(knightMoves);
-        break;
-
-      case "b":
-        const bishoopMoves = boardController.getValidBishopMoves({
-          fromRow: row,
-          fromCol: col,
-          board,
-          isBlackMove,
-        });
-        setValidMoves(bishoopMoves);
-        break;
-
-      case "q":
-        const queenMoves = boardController.getValidQueenMoves({
-          fromRow: row,
-          fromCol: col,
-          board,
-          isBlackMove,
-        });
-        setValidMoves(queenMoves);
-        break;
-      case "r":
-        const rookMoves = boardController.getValidRookMoves({
-          fromRow: row,
-          fromCol: col,
-          board,
-          isBlackMove,
-        });
-        setValidMoves(rookMoves);
-        break;
-
-      case "k":
-        const kingMoves = boardController.getValidKingMoves({
-          fromRow: row,
-          fromCol: col,
-          board,
-          isBlackMove,
-        });
-        setValidMoves(kingMoves)
-      default:
-        return;
-    }
+    const moves = moveController({ board, isBlackMove, fromRow, fromCol, piece });
+    setValidMoves(moves);
   };
+
+  const playMoveSound = () => {
+    moveAudioRef.current.currentTime = 0;
+    moveAudioRef.current.play();
+  }
+
+  const playCaptureSound = () => {
+    captureAudioRef.current.currentTime = 0;
+    captureAudioRef.current.play();
+  }
+
 
   const handleMove = (rowIndex, colIndex, isCapturing) => {
     const cell = board[rowIndex][colIndex];
@@ -137,34 +92,101 @@ function App() {
       );
 
 
+
       if (isValidMove) {
-        if (isValidMove.isCapture) {
-          captureAudioRef.current.currentTime = 0;
-          captureAudioRef.current.play();
-        } else {
-          moveAudioRef.current.currentTime = 0;
-          moveAudioRef.current.play();
+        if (isValidMove.pawnPromote) {
+          setOpenPromoteModal(true);
+          setPromoteMove(isValidMove);
+          return;
         }
 
-        if(isValidMove.type == 'castling'){
-          
+        if(board[fromRow][fromCol] && board[fromRow][fromCol][1]== 'r'){
+          handleRookMove({isBlackMove,fromCol});
         }
-        const new_board = board.map((row) => [...row]);
-        new_board[toRow][toCol] = new_board[fromRow][fromCol];
-        clear_board(new_board);
-        new_board[fromRow][fromCol] = null;
-        setBoard(new_board);
-        setIsBlackMove(!isBlackMove);
+
+        if (isValidMove.isCasting) {
+          handleCastling({ board, isBlackMove, toRow, toCol, fromRow, fromCol, validMove: isValidMove });
+          setBoard(board);
+          setValidMoves([]);
+          playMoveSound();
+          setIsBlackMove(prev=>!prev)
+          return;
+        }
+
+        if (isValidMove.isCapture) {
+          playCaptureSound()
+        } else {
+          playMoveSound();
+        }
+
+
+
+
+
+        board[toRow][toCol] = board[fromRow][fromCol]
+        board[fromRow][fromCol] = null; 
+        setBoard(board);
         setValidMoves([]);
+        setIsBlackMove(prev=>!prev);
       }
     }
   };
 
+  const handlePromot = (val: string) => {
+    if (selectedPiece && promoteMove) {
+      const toRow = promoteMove.row;
+      const toCol = promoteMove.col;
+      const fromRow = selectedPiece.row;
+      const fromCol = selectedPiece.col
+      if (promoteMove.isCapture) {
+        captureAudioRef.current.currentTime = 0;
+        captureAudioRef.current.play();
+      }
+      board[toRow][toCol] = val
+      board[fromRow][fromCol] = null;
+
+      setBoard(board);
+
+      setValidMoves([]);
+      setPromoteMove(null);
+      setOpenPromoteModal(false);
+    }
+  }
+
+  const moveMap = new Map(validMoves.map((m) => [`${m.row}-${m.col}`, m]));
+
   return (
     <div className={`flex justify-center items-center h-dvh bg-[#312E2B]`}>
-      <div
-        className={`rounded-xl ${isBlackMove ? "rotate-180" : ""}`}
-      >
+      <div className={`rounded-xl ${isBlackMove ? "rotate-180" : ""}`}>
+        {
+          openPromoteModal && (
+            <>
+              <div className="absolute inset-0 bg-black/40 backdrop-blur-sm z-10 rounded-xl" />
+              <div className={`bg-white  flex flex-col gap-2 absolute top-[50%] z-20 left-[50%] -translate-x-1/2 -translate-y-1/2 p-4 rounded-lg shadow-2xl ${isBlackMove ? 'rotate-180' : ''}`}>
+                <h1 className="text-center">Choose a piece to promote!</h1>
+                <div className="bg-transparent grid grid-cols-2 gap-2  p-4 rounded-lg ">
+
+                  {
+                    isBlackMove ?
+                      Object.keys(black).map((i) => {
+                        return <button className="hover:cursor-pointer" onClick={() => handlePromot(i)}><img src={black[i]} />
+                        </button>
+                      })
+                      :
+                      Object.keys(white).map((i) => {
+                        return <button className="hover:cursor-pointer" onClick={() => handlePromot(i)}><img src={white[i]} />
+                        </button>
+                      })
+                  }
+                </div>
+              </div>
+            </>
+          )
+        }
+
+        <div className={`w-full h-full bg-black/10 ${openPromoteModal ? 'blur-md' : null}`} />
+
+
         {board.map((row, rowIndex) => (
           <div key={rowIndex} style={{ display: "flex" }}>
             {row.map((piece, colIndex) => {
@@ -173,9 +195,7 @@ function App() {
                 selectedPiece?.row === rowIndex &&
                 selectedPiece?.col === colIndex;
 
-              const move = validMoves.find(
-                (move) => move.row === rowIndex && move.col === colIndex,
-              );
+              const move = moveMap.get(`${rowIndex}-${colIndex}`);
               return (
                 <div
                   key={colIndex}
@@ -187,7 +207,6 @@ function App() {
                     }
                     if (
                       piece &&
-                      piece[0] !== "x" &&
                       ((isBlackMove && piece[0] === "b") ||
                         (!isBlackMove && piece[0] === "w"))
                     ) {
@@ -205,14 +224,12 @@ function App() {
                   }}
                   onDragOver={(e) => {
                     e.preventDefault();
+                    const data = e.dataTransfer.getData("text/plain");
                   }}
                   onDrop={(e) => {
-                    e.preventDefault();
-                    const data = e.dataTransfer.getData("text/plain");
-                    const { row: fromRow, col: fromCol } = JSON.parse(data);
                     handleMove(rowIndex, colIndex);
                   }}
-                  className={`relative w-20 h-20 ${isBlack ? "bg-green-600" : "bg-white"} ${isSelected ? "bg-blue-500" : ""} border-2 border-transparent hover:border-2 hover:border-yellow-500`}
+                  className={`relative w-20 h-20 ${isBlack ? "bg-green-700" : "bg-white"} ${isSelected ? "bg-blue-500" : ""} border-2 border-transparent hover:border-2 hover:border-yellow-500`}
                 >
                   {move && !move.isCapture && (
                     <div className="flex justify-center items-center w-full h-full">
@@ -229,16 +246,13 @@ function App() {
                   {piece && pieceImages[piece] && (
                     <img
                       src={pieceImages[piece]}
+
                       onDragStart={(e) => {
+                        // e.preventDefault()
                         if (
                           (isBlackMove && piece[0] == "b") ||
                           (!isBlackMove && piece[0] == "w")
                         ) {
-                          e.dataTransfer.setData(
-                            "text/plain",
-                            JSON.stringify({ row: rowIndex, col: colIndex }),
-                          );
-
                           setSelectedPiece({ row: rowIndex, col: colIndex });
                           handleValidMovesClick({
                             row: rowIndex,
