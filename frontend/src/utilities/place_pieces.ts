@@ -1,5 +1,4 @@
-
-export const placeWhitePieces = (board)=>{
+export const placeWhitePieces = (board: Array<Array<string | null>>) => {
 
         const whitePieces = ['wr','wn','wb','wq','wk','wb','wn','wr']
         for(let i =0;i<8;i++){
@@ -10,7 +9,7 @@ export const placeWhitePieces = (board)=>{
 
 
 
-export const placeBlackPieces = (board)=>{
+export const placeBlackPieces = (board: Array<Array<string | null>>) => {
 
         const blackPieces = ['br','bn','bb','bq','bk','bb','bn','br']
         for(let i =0;i<8;i++){
@@ -18,4 +17,3 @@ export const placeBlackPieces = (board)=>{
             board[1][i] = "bp"
         }
 }
-

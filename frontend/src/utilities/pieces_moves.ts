@@ -1,5 +1,7 @@
 /// This page gets all the moves of a piece irresoective if the king is safe or not
 
+import { checkKingIsSafe } from "./controller";
+
 export interface getValidMovesProps {
     fromRow: number;
     fromCol: number;
@@ -72,40 +74,33 @@ export const handleCastling = ({ board, validMove, isBlackMove, toRow, toCol, fr
 
 }
 
-const canCastleWithRook = ({fromRow,board}:{fromRow:number,board:Array<Array<string|null>>})=>{
-    return board[fromRow][1] == null && board[fromRow][2] == null && board[fromRow][3] == null
-}
+
 
 
 export const handleRookMove = ({ isBlackMove, fromCol, }: { isBlackMove: boolean, fromCol: number }) => {
-    if (fromCol == 7) {
-        if (isBlackMove) {
-            castlingRights.black.kingSideRookMoved = true;
-        }
-        else {
-            castlingRights.white.kingSideRookMoved = true;
-        }
+    const ownColor = isBlackMove?'black':'white';
+    if (fromCol == 7 && !castlingRights[ownColor].kingSideRookMoved) {
+        castlingRights[ownColor].kingSideRookMoved = true;
     }
-    else {
-        if (isBlackMove) {
-            castlingRights.black.queenSideRookMoved = true;
-        }
-        else {
-            castlingRights.white.queenSideRookMoved = true;
-        }
+    if(fromCol == 0 && !castlingRights[ownColor].queenSideRookMoved) {
+        castlingRights[ownColor].queenSideRookMoved = true;
     }
 }
 
 
-export const clear_board = (board: Array<Array<string | any>>) => {
-    for (let i = 0; i < 8; i++) {
-        for (let j = 0; j < 8; j++) {
-            if (board[i][j] === "x") {
-                board[i][j] = null;
-            }
-        }
+export const handleKingMove = ({isBlackMove}:{isBlackMove:boolean})=>{
+    const ownColor = isBlackMove?'black':'white'
+
+    castlingRights[ownColor].kingMoved = true;
+}
+
+export const resetCastlingRights = () => {
+    for (const side of [castlingRights.white, castlingRights.black]) {
+        side.kingMoved = false;
+        side.kingSideRookMoved = false;
+        side.queenSideRookMoved = false;
     }
-};
+}
 
 
 export const getValidPawnsMove = ({
@@ -114,7 +109,6 @@ export const getValidPawnsMove = ({
     board,
     isBlackMove,
 }: getValidMovesProps): Array<MovesReturnProps> => {
-    const ownColor = isBlackMove ? "b" : "w";
     const opponentColor = isBlackMove ? "w" : "b";
     const nextRow = isBlackMove ? fromRow + 1 : fromRow - 1;
     const startRow = isBlackMove ? 1 : 6;
@@ -122,8 +116,13 @@ export const getValidPawnsMove = ({
 
     const validMoves = [];
 
+    console.log(nextRow);
     if (board[nextRow][fromCol] === null) {
-        validMoves.push({ row: nextRow, col: fromCol, isCapture: false });
+        const move:MovesReturnProps = {row:nextRow,col:fromCol,isCapture:false}
+        if(lastRow == nextRow){
+            move.pawnPromote = true
+        }
+        validMoves.push(move);
 
         if (fromRow === startRow) {
             const twoStepsRow = isBlackMove ? fromRow + 2 : fromRow - 2;
@@ -371,7 +370,7 @@ export const getValidKingMoves = ({
     board,
     isBlackMove,
 }: getValidMovesProps): Array<MovesReturnProps> => {
-    const ownColor = isBlackMove ? "b" : "w";
+    const ownColor = isBlackMove ? "black" : "white";
     const opponentColor = isBlackMove ? "w" : "b";
     const validMoves: Array<MovesReturnProps> = [];
 
@@ -400,51 +399,55 @@ export const getValidKingMoves = ({
     }
 
 
-    if (isBlackMove) {
-        if (!castlingRights.black.kingMoved) {
-            if (!castlingRights.black.queenSideRookMoved && canCastleWithRook({fromRow,board}) && board[0][0] == 'br') {
 
-                validMoves.push({
-                    row: fromRow,
-                    col: fromCol - 2,
-                    isCapture: false,
-                    isCasting: true,
+    if(checkKingIsSafe({board,isBlackMove,fromCol,fromRow}) && !castlingRights[ownColor].kingMoved){
+        if(!castlingRights[ownColor].queenSideRookMoved){
+            let flag = false;
 
-
-
-                });
+            for(let i =1;i<fromCol;i++){
+                if(board[fromRow][i] != null){
+                    flag = true;
+                    break
+                }else if(i!=1 && !checkKingIsSafe({board,isBlackMove,fromRow,fromCol:i})){
+                    flag = true;
+                    break;
+                }
             }
-            if (!castlingRights.black.kingSideRookMoved && board[fromRow][fromCol + 1] == null && board[fromRow][fromCol + 2] == null && board[0][7] == 'br') {
+            if(!flag){
                 validMoves.push({
-                    row: fromRow,
-                    col: fromCol + 2,
-                    isCapture: false,
-                    isCasting: true,
-                    kingSideCastling: true
-                });
-            }
-        }
-    } else {
-        if (!castlingRights.white.kingMoved) {
-            if (!castlingRights.white.queenSideRookMoved && canCastleWithRook({fromRow,board}) && board[7][0] == 'wr') {
-                validMoves.push({
-                    row: fromRow,
-                    col: fromCol - 2,
-                    isCapture: false,
-                    isCasting: true,
-                });
-            }
-
-            if (!castlingRights.white.kingSideRookMoved &&board[fromRow][fromCol+1] == null &&board[fromRow][fromCol + 2] == null && board[7][7] == 'wr') {
-                validMoves.push({
-                    row: fromRow,
-                    col: fromCol + 2,
-                    isCapture: false,
-                    isCasting: true,
-                    kingSideCastling: true,
-                });
+                    row:fromRow,
+                    col:fromCol-2,
+                    isCapture:false,
+                    isCasting:true,
+                    kingSideCastling:false
+                })
             }
         }
+
+        if(!castlingRights[ownColor].kingSideRookMoved){
+            let flag = false;
+
+            for(let i =fromCol+1;i<7;i++){
+                if(board[fromRow][i] != null){
+                    flag = true;
+                    break
+                }else if(i!=1 && !checkKingIsSafe({board,isBlackMove,fromRow,fromCol:i})){
+                    flag = true;
+                    break;
+                }
+            }
+            if(!flag){
+                validMoves.push({
+                    row:fromRow,
+                    col:fromCol+2,
+                    isCapture:false,
+                    isCasting:true,
+                    kingSideCastling:true
+                })
+            }
+        }
+
+        
     }
 
     return validMoves;
