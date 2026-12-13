@@ -79,3 +79,26 @@ export function kingInCheck(board: Board, color: Color): { row: number; col: num
   if (row === undefined) return null;
   return checkKingIsSafe({ board, isBlackMove: color === "b", fromRow: row, fromCol: col }) ? null : { row, col };
 }
+
+const PIECE_VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+const START_COUNTS: Record<string, number> = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+
+export function material(board: Board) {
+  const counts: Record<string, number> = {};
+  for (const piece of board.flat()) if (piece) counts[piece] = (counts[piece] ?? 0) + 1;
+
+  const captured: Record<Color, string[]> = { w: [], b: [] };
+  const points: Record<Color, number> = { w: 0, b: 0 };
+  for (const color of ["w", "b"] as const) {
+    const opponent = color === "w" ? "b" : "w";
+    for (const type of Object.keys(START_COUNTS)) {
+      const missing = START_COUNTS[type] - (counts[opponent + type] ?? 0);
+      for (let i = 0; i < missing; i++) captured[color].push(opponent + type);
+      points[color] += (counts[color + type] ?? 0) * PIECE_VALUES[type];
+    }
+  }
+  return {
+    captured,
+    advantage: { w: Math.max(0, points.w - points.b), b: Math.max(0, points.b - points.w) },
+  };
+}

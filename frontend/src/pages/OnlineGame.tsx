@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Copy, Flag, RotateCcw, Trophy, WifiOff } from "lucide-react";
+import { ArrowLeft, Check, Copy, RotateCcw, Trophy, WifiOff } from "lucide-react";
 import Modal, {
   linkButton,
   modalText,
@@ -13,7 +13,7 @@ import ChessBoard, { boardSizeVars } from "../components/ChessBoard";
 import PlayerBar, { Scoreline, formatScore } from "../components/PlayerBar";
 import PromotionModal from "../components/PromotionModal";
 import { clearActiveGame, rejoin, socket } from "../game/socket";
-import { applyMove, kingInCheck, legalMovesFrom, replayMoves, resultAfterMove } from "../game/board";
+import { applyMove, kingInCheck, legalMovesFrom, material, replayMoves, resultAfterMove } from "../game/board";
 import { other } from "../game/pieces";
 import { playMoveSound } from "../game/sound";
 import type { Board, Clocks, Color, GameOver, NetMove, RoomState, Session } from "../game/types";
@@ -177,6 +177,7 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
 
   const isMyTurn = room.status === "playing" && room.turn === myColor && !ended && connected;
   const check = useMemo(() => kingInCheck(board, room.turn), [board, room.turn]);
+  const { captured, advantage } = useMemo(() => material(board), [board]);
 
   const clearSelection = () => {
     setSelected(null);
@@ -261,11 +262,6 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
                 <Trophy className="h-4 w-4" /> Result
               </button>
             )}
-            {canResign && (
-              <button onClick={() => setConfirm("resign")} className={`${toolbarButton} hover:text-signal-soft`}>
-                <Flag className="h-4 w-4" /> Resign
-              </button>
-            )}
             <CodeChip code={room.code} />
           </div>
         </div>
@@ -279,6 +275,8 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
           score={opponent ? opponent.score : undefined}
           awayUntil={room.status === "over" || ended ? null : opponentAwayUntil}
           now={now}
+          captured={captured[opponentColor]}
+          advantage={advantage[opponentColor]}
         />
 
         <ChessBoard
@@ -307,6 +305,9 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
           score={opponent ? (myColor === "w" ? room.white : room.black)?.score : undefined}
           ms={clockFor(myColor)}
           active={room.status === "playing" && room.turn === myColor}
+          captured={captured[myColor]}
+          advantage={advantage[myColor]}
+          onResign={canResign ? () => setConfirm("resign") : undefined}
         />
       </div>
 

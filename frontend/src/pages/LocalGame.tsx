@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, ArrowLeft, Flag, Flame, RotateCcw, Trophy } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, Flame, RotateCcw, Trophy } from "lucide-react";
 import Modal, {
   linkButton,
   modalText,
@@ -12,7 +12,7 @@ import Modal, {
 import ChessBoard, { boardSizeVars } from "../components/ChessBoard";
 import PlayerBar, { Scoreline, formatScore } from "../components/PlayerBar";
 import PromotionModal from "../components/PromotionModal";
-import { applyMove, kingInCheck, legalMovesFrom, replayMoves, resultAfterMove, startNewGame } from "../game/board";
+import { applyMove, kingInCheck, legalMovesFrom, material, replayMoves, resultAfterMove, startNewGame } from "../game/board";
 import {
   addMove,
   clearLocalGame,
@@ -43,7 +43,8 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
   const [validMoves, setValidMoves] = useState<MovesReturnProps[]>([]);
   const [pendingPromotion, setPendingPromotion] = useState<NetMove | null>(null);
   const [showResult, setShowResult] = useState(true);
-  const [confirm, setConfirm] = useState<"exit" | "resign" | null>(null);
+  const [confirm, setConfirm] = useState<"exit" | null>(null);
+  const [resigning, setResigning] = useState<Color | null>(null);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => saveLocalGame(game), [game]);
@@ -77,6 +78,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
     setGame((g) => scoreGame(g, outcome));
     setShowResult(true);
     setConfirm(null);
+    setResigning(null);
   };
 
   const commitMove = (move: NetMove) => {
@@ -126,6 +128,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
 
   const topColor: Color = flipped ? "w" : "b";
   const bottomColor = other(topColor);
+  const { captured, advantage } = useMemo(() => material(board), [board]);
   const bar = (color: Color) => {
     const player = playerFor(game, color);
     return (
@@ -136,6 +139,9 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
         ms={timeLeft(game, color, now)}
         score={scores[player]}
         streak={streak?.player === player ? streak.count : 0}
+        captured={captured[color]}
+        advantage={advantage[color]}
+        onResign={playing ? () => setResigning(color) : undefined}
       />
     );
   };
@@ -154,11 +160,6 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
             {result && !showResult && (
               <button onClick={() => setShowResult(true)} className={toolbarButton}>
                 <Trophy className="h-4 w-4" /> Result
-              </button>
-            )}
-            {playing && (
-              <button onClick={() => setConfirm("resign")} className={`${toolbarButton} hover:text-signal-soft`}>
-                <Flag className="h-4 w-4" /> Resign
               </button>
             )}
             <button
@@ -258,15 +259,15 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
         </Modal>
       )}
 
-      {confirm === "resign" && playing && (
-        <Modal onClose={() => setConfirm(null)}>
-          <h2 className={modalTitle}>{nameOf(turn)}, resign this game?</h2>
-          <p className={modalText}>{nameOf(other(turn))} will win the game.</p>
+      {resigning && playing && (
+        <Modal onClose={() => setResigning(null)}>
+          <h2 className={modalTitle}>{nameOf(resigning)}, resign this game?</h2>
+          <p className={modalText}>{nameOf(other(resigning))} will win the game.</p>
           <div className="mt-6 flex flex-col gap-3">
-            <button onClick={() => finish({ reason: "resign", winner: other(turn) })} className={primaryButton}>
+            <button onClick={() => finish({ reason: "resign", winner: other(resigning) })} className={primaryButton}>
               Resign
             </button>
-            <button onClick={() => setConfirm(null)} className={secondaryButton}>
+            <button onClick={() => setResigning(null)} className={secondaryButton}>
               Keep playing
             </button>
           </div>
