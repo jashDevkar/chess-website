@@ -47,6 +47,7 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
   const [opponentAwayUntil, setOpponentAwayUntil] = useState<number | null>(null);
   const [opponentGone, setOpponentGone] = useState(false);
   const [rematchDeclined, setRematchDeclined] = useState(false);
+  const [drawDeclined, setDrawDeclined] = useState(false);
   const [clockBase, setClockBase] = useState({ clocks: session.state.clocks, at: Date.now() });
   const [now, setNow] = useState(Date.now());
 
@@ -88,7 +89,8 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
         setLastMove(move);
         playMoveSound(isCapture);
       }
-      setRoom((r) => ({ ...r, turn, clocks }));
+      setRoom((r) => ({ ...r, turn, clocks, drawOffer: null }));
+      setDrawDeclined(false);
       setClockBase({ clocks, at: Date.now() });
     };
     const onGameOver = (result: GameOver) => {
@@ -120,6 +122,11 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
     const onRematch = ({ color, state }: { color: Color; state: RoomState }) => {
       restore({ color, state, moves: [] });
     };
+    const onDrawOffered = ({ by }: { by: Color }) => setRoom((r) => ({ ...r, drawOffer: by }));
+    const onDrawDeclined = ({ by }: { by: Color }) => {
+      setRoom((r) => ({ ...r, drawOffer: null }));
+      if (by !== myColorRef.current) setDrawDeclined(true);
+    };
     const onOpponentDisconnected = ({ graceMs }: { graceMs: number }) => setOpponentAwayUntil(Date.now() + graceMs);
     const onOpponentReconnected = () => setOpponentAwayUntil(null);
     const onDisconnect = () => setConnected(false);
@@ -146,6 +153,8 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
     socket.on("rematch:requested", onRematchRequested);
     socket.on("rematch:declined", onRematchDeclined);
     socket.on("game:rematch", onRematch);
+    socket.on("draw:offered", onDrawOffered);
+    socket.on("draw:declined", onDrawDeclined);
     return () => {
       socket.off("game:start", onStart);
       socket.off("move:made", onMove);
@@ -158,9 +167,17 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
       socket.off("rematch:requested", onRematchRequested);
       socket.off("rematch:declined", onRematchDeclined);
       socket.off("game:rematch", onRematch);
+      socket.off("draw:offered", onDrawOffered);
+      socket.off("draw:declined", onDrawDeclined);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.state.code, session.token]);
+
+  useEffect(() => {
+    if (!drawDeclined) return;
+    const id = setTimeout(() => setDrawDeclined(false), 3000);
+    return () => clearTimeout(id);
+  }, [drawDeclined]);
 
   const ticking = room.status === "playing" && !ended;
   useEffect(() => {
@@ -231,6 +248,15 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
     setConfirm(null);
   };
   const canResign = room.status === "playing" && !ended && connected;
+  const offerDraw = () => {
+    setDrawDeclined(false);
+    setRoom((r) => ({ ...r, drawOffer: myColor }));
+    socket.emit("draw:offer");
+  };
+  const answerDraw = (accept: boolean) => {
+    setRoom((r) => ({ ...r, drawOffer: null }));
+    socket.emit(accept ? "draw:accept" : "draw:decline");
+  };
 
   const iAskedRematch = room.rematch.includes(myColor);
   const theyAskedRematch = room.rematch.includes(other(myColor));
@@ -290,6 +316,13 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
           onSquareClick={onSquareClick}
         >
           {waiting && <WaitingOverlay code={room.code} />}
+          {canResign && (room.drawOffer === myColor || drawDeclined) && (
+            <div className="absolute inset-x-0 top-3 flex justify-center">
+              <span className="inline-flex items-center gap-2 rounded-full bg-fg px-4 py-2 text-sm font-medium text-page shadow-lg">
+                {drawDeclined ? `${opponentName} declined the draw` : `Draw offered to ${opponentName}`}
+              </span>
+            </div>
+          )}
           {!connected && !ended && (
             <div className="absolute inset-x-0 top-3 flex justify-center">
               <span className="inline-flex items-center gap-2 rounded-full bg-fg px-4 py-2 text-sm font-medium text-page shadow-lg">
@@ -308,6 +341,7 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
           captured={captured[myColor]}
           advantage={advantage[myColor]}
           onResign={canResign ? () => setConfirm("resign") : undefined}
+          onDraw={canResign && !room.drawOffer ? offerDraw : undefined}
         />
       </div>
 
@@ -407,6 +441,21 @@ function OnlineGame({ session, onExit }: OnlineGameProps) {
         </Modal>
       )}
 
+      {room.drawOffer === opponentColor && canResign && (
+        <Modal onClose={() => answerDraw(false)}>
+          <h2 className={modalTitle}>{opponentName} offers a draw</h2>
+          <p className={modalText}>Do you accept? You'll both get ½ point.</p>
+          <div className="mt-6 flex flex-col gap-3">
+            <button onClick={() => answerDraw(true)} className={primaryButton}>
+              Accept draw
+            </button>
+            <button onClick={() => answerDraw(false)} className={secondaryButton}>
+              Decline
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {confirm === "resign" && canResign && (
         <Modal onClose={() => setConfirm(null)}>
           <h2 className={modalTitle}>Resign this game?</h2>
@@ -479,6 +528,9 @@ function ResultText({ result, myColor, opponentName }: { result: GameOver; myCol
   if (result.reason === "resign") {
     title = won ? "You won!" : "You lost";
     text = won ? `${opponentName} resigned.` : "You resigned.";
+  } else if (result.reason === "agreement") {
+    title = "Draw";
+    text = "You agreed to a draw. You both get ½ point.";
   } else if (result.reason === "stalemate") {
     title = "Draw";
     text = "Stalemate: there are no legal moves left.";

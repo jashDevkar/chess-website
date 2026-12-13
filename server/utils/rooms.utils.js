@@ -47,6 +47,7 @@ export function publicState(room) {
     timeControl: room.timeControl,
     result: room.result && { ...room.result, clocks: { ...room.clocks }, scores: scores(room) },
     rematch: [...room.rematch],
+    drawOffer: room.drawOffer,
   };
 }
 
@@ -67,6 +68,7 @@ export function endGame(io, room, result) {
   room.timer = null;
   room.status = "over";
   room.result = result;
+  room.drawOffer = null;
   if (result.winner) room.players[result.winner].score += 1;
   else {
     room.players.w.score += 0.5;

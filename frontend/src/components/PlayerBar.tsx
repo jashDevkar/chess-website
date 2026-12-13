@@ -1,4 +1,4 @@
-import { Flag, Flame, WifiOff } from "lucide-react";
+import { Flag, Flame, Handshake, WifiOff } from "lucide-react";
 import { pieceImages } from "../game/pieces";
 import type { Color } from "../game/types";
 
@@ -28,6 +28,7 @@ interface PlayerBarProps {
   captured?: string[];
   advantage?: number;
   onResign?: () => void;
+  onDraw?: () => void;
 }
 
 function PlayerBar({
@@ -43,6 +44,7 @@ function PlayerBar({
   captured = [],
   advantage = 0,
   onResign,
+  onDraw,
 }: PlayerBarProps) {
   return (
     <div className="flex w-(--w) items-center justify-between gap-3">
@@ -88,6 +90,16 @@ function PlayerBar({
                 className="shrink-0 cursor-pointer rounded-md p-1 text-fg/45 transition-colors hover:bg-signal/15 hover:text-signal-soft"
               >
                 <Flag className="h-4 w-4" />
+              </button>
+            )}
+            {onDraw && (
+              <button
+                onClick={onDraw}
+                aria-label={`Offer draw for ${name}`}
+                title="Offer a draw"
+                className="-ml-1.5 shrink-0 cursor-pointer rounded-md p-1 text-fg/45 transition-colors hover:bg-brass/15 hover:text-brass"
+              >
+                <Handshake className="h-4 w-4" />
               </button>
             )}
           </div>

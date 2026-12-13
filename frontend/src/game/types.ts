@@ -22,6 +22,7 @@ export interface RoomState {
   timeControl: number;
   result: GameOver | null;
   rematch: Color[];
+  drawOffer: Color | null;
 }
 
 export interface NetMove {
@@ -35,7 +36,7 @@ export interface NetMove {
 export type GameResult = "checkmate" | "stalemate";
 
 export interface GameOver {
-  reason: "checkmate" | "stalemate" | "timeout" | "resign";
+  reason: "checkmate" | "stalemate" | "timeout" | "resign" | "agreement";
   winner: Color | null;
   clocks: Clocks;
   scores: Clocks;

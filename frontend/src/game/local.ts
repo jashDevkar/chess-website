@@ -3,7 +3,7 @@ import type { Clocks, Color, NetMove } from "./types";
 export type PlayerIndex = 0 | 1;
 
 export interface LocalResult {
-  reason: "checkmate" | "stalemate" | "resign" | "timeout";
+  reason: "checkmate" | "stalemate" | "resign" | "timeout" | "agreement";
   winner: Color | null;
 }
 

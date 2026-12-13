@@ -45,6 +45,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
   const [showResult, setShowResult] = useState(true);
   const [confirm, setConfirm] = useState<"exit" | null>(null);
   const [resigning, setResigning] = useState<Color | null>(null);
+  const [drawBy, setDrawBy] = useState<Color | null>(null);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => saveLocalGame(game), [game]);
@@ -79,6 +80,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
     setShowResult(true);
     setConfirm(null);
     setResigning(null);
+    setDrawBy(null);
   };
 
   const commitMove = (move: NetMove) => {
@@ -142,6 +144,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
         captured={captured[color]}
         advantage={advantage[color]}
         onResign={playing ? () => setResigning(color) : undefined}
+        onDraw={playing ? () => setDrawBy(color) : undefined}
       />
     );
   };
@@ -210,6 +213,8 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
                 ? `${loserName} ran out of time.`
               : result.reason === "stalemate"
                 ? "Stalemate: there are no legal moves left."
+              : result.reason === "agreement"
+                ? "Draw agreed. You both get ½ point."
                 : `Checkmate. Well played, ${winnerName}.`}
           </p>
           <Scoreline
@@ -269,6 +274,21 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
             </button>
             <button onClick={() => setResigning(null)} className={secondaryButton}>
               Keep playing
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {drawBy && playing && (
+        <Modal onClose={() => setDrawBy(null)}>
+          <h2 className={modalTitle}>{nameOf(drawBy)} offers a draw</h2>
+          <p className={modalText}>{nameOf(other(drawBy))}, do you accept? You'll both get ½ point.</p>
+          <div className="mt-6 flex flex-col gap-3">
+            <button onClick={() => finish({ reason: "agreement", winner: null })} className={primaryButton}>
+              Accept draw
+            </button>
+            <button onClick={() => setDrawBy(null)} className={secondaryButton}>
+              Decline
             </button>
           </div>
         </Modal>

@@ -31,6 +31,7 @@ export function registerRoomHandlers(io) {
         moves: [],
         result: null,
         rematch: new Set(),
+        drawOffer: null,
       };
       rooms.set(room.code, room);
       ack({ ...seat(socket, room, "w"), state: publicState(room), moves: [] });
@@ -86,6 +87,7 @@ export function registerRoomHandlers(io) {
       }
       room.turn = other(color);
       room.lastTick = now;
+      room.drawOffer = null;
 
       room.moves.push(move);
       io.to(room.code).emit("move:made", { move, by: color, clocks: { ...room.clocks }, turn: room.turn });
@@ -101,6 +103,28 @@ export function registerRoomHandlers(io) {
       const { room, color } = seated;
       room.clocks[room.turn] = Math.max(0, room.clocks[room.turn] - (Date.now() - room.lastTick));
       endGame(io, room, { reason: "resign", winner: other(color) });
+    });
+
+    socket.on("draw:offer", () => {
+      const seated = seatOf(socket);
+      if (!seated || seated.room.status !== "playing") return;
+      seated.room.drawOffer = seated.color;
+      io.to(seated.room.code).emit("draw:offered", { by: seated.color });
+    });
+
+    socket.on("draw:accept", () => {
+      const seated = seatOf(socket);
+      if (!seated || seated.room.drawOffer !== other(seated.color)) return;
+      const { room } = seated;
+      room.clocks[room.turn] = Math.max(0, room.clocks[room.turn] - (Date.now() - room.lastTick));
+      endGame(io, room, { reason: "agreement", winner: null });
+    });
+
+    socket.on("draw:decline", () => {
+      const seated = seatOf(socket);
+      if (!seated || seated.room.drawOffer !== other(seated.color)) return;
+      seated.room.drawOffer = null;
+      io.to(seated.room.code).emit("draw:declined", { by: seated.color });
     });
 
     socket.on("rematch:request", () => {
