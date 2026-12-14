@@ -11,6 +11,7 @@ export interface LocalSetup {
   names: [string, string];
   rotate: boolean;
   minutes: number;
+  level?: number;
 }
 
 export interface LocalGameState extends LocalSetup {
@@ -27,10 +28,10 @@ const KEY = "chess:oneToOne";
 
 const fullClocks = (minutes: number): Clocks => ({ w: minutes * 60 * 1000, b: minutes * 60 * 1000 });
 
-export function newLocalGame(setup: LocalSetup): LocalGameState {
+export function newLocalGame(setup: LocalSetup, whiteIs: PlayerIndex = 0): LocalGameState {
   return {
     ...setup,
-    whiteIs: 0,
+    whiteIs,
     scores: [0, 0],
     streak: null,
     moves: [],

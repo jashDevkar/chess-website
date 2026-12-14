@@ -12,7 +12,15 @@ import Modal, {
 import ChessBoard, { boardSizeVars } from "../components/ChessBoard";
 import PlayerBar, { Scoreline, formatScore } from "../components/PlayerBar";
 import PromotionModal from "../components/PromotionModal";
-import { applyMove, kingInCheck, legalMovesFrom, material, replayMoves, resultAfterMove, startNewGame } from "../game/board";
+import {
+  applyMove,
+  kingInCheck,
+  legalMovesFrom,
+  material,
+  replayMoves,
+  resultAfterMove,
+  startNewGame,
+} from "../game/board";
 import {
   addMove,
   clearLocalGame,
@@ -25,6 +33,7 @@ import {
   type LocalGameState,
   type LocalResult,
 } from "../game/local";
+import { bestMove } from "../game/bot";
 import { other } from "../game/pieces";
 import { playMoveSound } from "../game/sound";
 import type { Board, Color, NetMove } from "../game/types";
@@ -53,6 +62,8 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
   const { names, scores, streak, result, rotate } = game;
   const playing = !result;
   const turn = turnOf(game);
+  const botColor: Color | null = game.level ? (game.whiteIs === 1 ? "w" : "b") : null;
+  const humanTurn = playing && turn !== botColor;
 
   useEffect(() => {
     if (!playing) return;
@@ -68,7 +79,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
 
   const nameOf = (color: Color) => names[playerFor(game, color)];
   const check = useMemo(() => kingInCheck(board, turn), [board, turn]);
-  const flipped = rotate && turn === "b";
+  const flipped = botColor ? botColor === "w" : rotate && turn === "b";
 
   const clearSelection = () => {
     setSelected(null);
@@ -94,8 +105,14 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
     if (outcome) finish({ reason: outcome, winner: outcome === "checkmate" ? turn : null });
   };
 
+  useEffect(() => {
+    if (!playing || turn !== botColor) return;
+    const id = setTimeout(() => commitMove(bestMove(board, turn, game.level!, game.moves)), 400);
+    return () => clearTimeout(id);
+  }, [playing, turn, botColor]);
+
   const onSquareClick = (row: number, col: number) => {
-    if (!playing) return;
+    if (!humanTurn) return;
     const target = selected && validMoves.find((m) => m.row === row && m.col === col);
     if (selected && target) {
       const move = { fromRow: selected.row, fromCol: selected.col, toRow: row, toCol: col };
@@ -143,8 +160,8 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
         streak={streak?.player === player ? streak.count : 0}
         captured={captured[color]}
         advantage={advantage[color]}
-        onResign={playing ? () => setResigning(color) : undefined}
-        onDraw={playing ? () => setDrawBy(color) : undefined}
+        onResign={playing && color !== botColor ? () => setResigning(color) : undefined}
+        onDraw={playing && !botColor ? () => setDrawBy(color) : undefined}
       />
     );
   };
@@ -165,14 +182,16 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
                 <Trophy className="h-4 w-4" /> Result
               </button>
             )}
-            <button
-              onClick={() => setGame((g) => ({ ...g, rotate: !g.rotate }))}
-              aria-pressed={rotate}
-              title="Rotate the board after every move"
-              className={`${toolbarButton} ${rotate ? "text-signal-soft" : ""}`}
-            >
-              <ArrowDownUp className="h-4 w-4" /> Rotate {rotate ? "on" : "off"}
-            </button>
+            {!botColor && (
+              <button
+                onClick={() => setGame((g) => ({ ...g, rotate: !g.rotate }))}
+                aria-pressed={rotate}
+                title="Rotate the board after every move"
+                className={`${toolbarButton} ${rotate ? "text-signal-soft" : ""}`}
+              >
+                <ArrowDownUp className="h-4 w-4" /> Rotate {rotate ? "on" : "off"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -185,7 +204,7 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
           validMoves={validMoves}
           lastMove={lastMove}
           check={check}
-          movable={playing ? turn : null}
+          movable={humanTurn ? turn : null}
           onSquareClick={onSquareClick}
         />
 
@@ -211,11 +230,11 @@ function LocalGame({ initial, onExit }: LocalGameProps) {
               ? `${loserName} resigned.`
               : result.reason === "timeout"
                 ? `${loserName} ran out of time.`
-              : result.reason === "stalemate"
-                ? "Stalemate: there are no legal moves left."
-              : result.reason === "agreement"
-                ? "Draw agreed. You both get ½ point."
-                : `Checkmate. Well played, ${winnerName}.`}
+                : result.reason === "stalemate"
+                  ? "Stalemate: there are no legal moves left."
+                  : result.reason === "agreement"
+                    ? "Draw agreed. You both get ½ point."
+                    : `Checkmate. Well played, ${winnerName}.`}
           </p>
           <Scoreline
             left={names[0]}

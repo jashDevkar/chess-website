@@ -6,7 +6,7 @@ import OnlineGame from './pages/OnlineGame'
 import LocalGame from './pages/LocalGame'
 import PlayModal from './components/PlayModal'
 import { clearActiveGame, loadActiveGame, rejoin, saveActiveGame } from './game/socket'
-import { loadLocalGame, newLocalGame, type LocalGameState, type LocalSetup } from './game/local'
+import { loadLocalGame, newLocalGame, type LocalGameState, type LocalSetup, type PlayerIndex } from './game/local'
 import type { Session } from './game/types'
 
 const isLoggedIn = false
@@ -38,9 +38,9 @@ function Root() {
     setSession(s)
   }
 
-  const startLocal = (setup: LocalSetup) => {
+  const startLocal = (setup: LocalSetup, whiteIs?: PlayerIndex) => {
     setShowPlay(false)
-    setLocalGame(newLocalGame(setup))
+    setLocalGame(newLocalGame(setup, whiteIs))
   }
 
   if (restoring) {

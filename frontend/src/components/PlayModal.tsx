@@ -3,29 +3,41 @@ import { ArrowLeft } from "lucide-react";
 import wk from "../../pieces/wk.svg";
 import bk from "../../pieces/bk.svg";
 import wn from "../../pieces/wn.svg";
+import bq from "../../pieces/bq.svg";
 import Modal, { inputClass, modalText, modalTitle, primaryButton } from "./Modal";
 import { request } from "../game/socket";
 import type { RoomResponse, Session } from "../game/types";
-import type { LocalSetup } from "../game/local";
+import type { LocalSetup, PlayerIndex } from "../game/local";
 
-type Step = "choose" | "create" | "join" | "local";
+type Step = "choose" | "create" | "join" | "local" | "bot";
 
 interface PlayModalProps {
   onClose: () => void;
   onEntered: (session: Session) => void;
-  onLocal: (setup: LocalSetup) => void;
+  onLocal: (setup: LocalSetup, whiteIs?: PlayerIndex) => void;
   username?: string;
 }
 
 const NAME_KEY = "chess:lastName";
 const LOCAL_NAMES_KEY = "chess:localNames";
-const TIME_OPTIONS = [3, 5, 10];
+const TIME_OPTIONS = [3, 5, 10].map((m) => ({ value: m, label: `${m} min` }));
+const LEVELS = [
+  { value: 1, label: "Easy" },
+  { value: 2, label: "Medium" },
+  { value: 3, label: "Hard" },
+];
+const COLORS: { value: PlayerIndex; label: string }[] = [
+  { value: 0, label: "White" },
+  { value: 1, label: "Black" },
+];
 
 function PlayModal({ onClose, onEntered, onLocal, username }: PlayModalProps) {
   const [step, setStep] = useState<Step>("choose");
   const [name, setName] = useState(() => username ?? localStorage.getItem(NAME_KEY) ?? "");
   const [code, setCode] = useState("");
   const [minutes, setMinutes] = useState(10);
+  const [level, setLevel] = useState(2);
+  const [playAs, setPlayAs] = useState<PlayerIndex>(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -83,6 +95,12 @@ function PlayModal({ onClose, onEntered, onLocal, username }: PlayModalProps) {
             body="Two players take turns on this device."
             onClick={() => goTo("local")}
           />
+          <Option
+            piece={bq}
+            title="Play vs computer"
+            body="Practice against a bot on this device."
+            onClick={() => goTo("bot")}
+          />
         </div>
       </Modal>
     );
@@ -98,6 +116,40 @@ function PlayModal({ onClose, onEntered, onLocal, username }: PlayModalProps) {
       <ArrowLeft className="h-4 w-4" /> Back
     </button>
   );
+
+  if (step === "bot") {
+    return (
+      <Modal onClose={onClose}>
+        {back}
+        <h2 className={modalTitle}>Play vs computer</h2>
+        <p className={modalText}>Colors switch after every win or loss.</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            localStorage.setItem(NAME_KEY, trimmedName);
+            onLocal({ names: [trimmedName, "Computer"], rotate: false, minutes, level }, playAs);
+          }}
+          className="mt-6 flex flex-col gap-3"
+        >
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={20}
+            placeholder="Your name"
+            aria-label="Your name"
+            className={inputClass}
+          />
+          <Choice label="Level" options={LEVELS} value={level} onChange={setLevel} />
+          <Choice label="Play as" options={COLORS} value={playAs} onChange={setPlayAs} />
+          <TimePicker value={minutes} onChange={setMinutes} />
+          <button type="submit" disabled={trimmedName === ""} className={`${primaryButton} mt-2`}>
+            Start game
+          </button>
+        </form>
+      </Modal>
+    );
+  }
 
   if (step === "local") {
     return (
@@ -225,22 +277,33 @@ function LocalForm({ onStart }: { onStart: (setup: LocalSetup) => void }) {
 }
 
 function TimePicker({ value, onChange }: { value: number; onChange: (minutes: number) => void }) {
+  return <Choice label="Time per player" options={TIME_OPTIONS} value={value} onChange={onChange} />;
+}
+
+interface ChoiceProps<T> {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function Choice<T>({ label, options, value, onChange }: ChoiceProps<T>) {
   return (
-    <div role="radiogroup" aria-label="Time per player" className="mt-1">
-      <span className="mb-2 block text-sm font-medium text-fg/60">Time per player</span>
-      <div className="grid grid-cols-3 gap-2">
-        {TIME_OPTIONS.map((m) => (
+    <div role="radiogroup" aria-label={label} className="mt-1">
+      <span className="mb-2 block text-sm font-medium text-fg/60">{label}</span>
+      <div className="grid auto-cols-fr grid-flow-col gap-2">
+        {options.map((o) => (
           <button
-            key={m}
+            key={o.label}
             type="button"
             role="radio"
-            aria-checked={value === m}
-            onClick={() => onChange(m)}
+            aria-checked={value === o.value}
+            onClick={() => onChange(o.value)}
             className={`cursor-pointer rounded-xl py-2.5 font-semibold tabular-nums transition-colors ${
-              value === m ? "bg-fg text-page" : "bg-page text-fg/70 ring-1 ring-fg/15 hover:text-fg"
+              value === o.value ? "bg-fg text-page" : "bg-page text-fg/70 ring-1 ring-fg/15 hover:text-fg"
             }`}
           >
-            {m} min
+            {o.label}
           </button>
         ))}
       </div>
